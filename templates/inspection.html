@@ -1,0 +1,825 @@
+{% extends "base.html" %}
+
+{% block title %}Kiểm tra {{ equipment.code }} - {{ super() }}{% endblock %}
+
+{% block content %}
+<form method="POST" action="{{ url_for('submit_inspection') }}">
+    <input type="hidden" name="equipment_id" value="{{ equipment.id }}">
+
+    <!-- Equipment Information Card -->
+    <div class="card mb-4">
+        <div class="card-header bg-primary text-white">
+            <h4 class="mb-0">
+                <i class="fas fa-clipboard-check me-2"></i>
+                Kiểm tra Bảo dưỡng: {{ equipment.code }}
+            </h4>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6 col-12 mb-3">
+                    <label class="form-label"><strong>Mã thiết bị:</strong></label>
+                    <p class="form-control-plaintext fs-5 text-primary fw-bold">{{ equipment.code }}</p>
+                </div>
+                <div class="col-md-6 col-12 mb-3">
+                    <label class="form-label"><strong>Tên thiết bị:</strong></label>
+                    <p class="form-control-plaintext">{{ equipment.name }}</p>
+                </div>
+            </div>
+
+            {% if equipment.machine_type %}
+            <div class="row">
+                <div class="col-md-6 col-12 mb-3">
+                    <label class="form-label"><strong>Loại máy:</strong></label>
+                    <p class="form-control-plaintext text-info">{{ equipment.machine_type.name }}</p>
+                </div>
+                <div class="col-md-6 col-12 mb-3">
+                    <label class="form-label"><strong>Chu kỳ kiểm tra bảo dưỡng:</strong></label>
+                    <p class="form-control-plaintext">{{ equipment.maintenance_cycle or 'Chưa xác định' }}
+                    </p>
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="row mt-3">
+                <div class="col-md-6 col-12">
+                    <label for="inspector_name" class="form-label"><strong>Người lập:</strong></label>
+                    <input type="text" class="form-control" id="inspector_name" name="inspector_name" placeholder=""
+                        required autocomplete="name">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Progress Bar -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="mb-0"><i class="fas fa-tasks me-2"></i>Tiến độ kiểm tra</h6>
+                <span id="progress-text" class="badge bg-primary">1 / {{ criteria|length }}</span>
+            </div>
+            <div class="progress">
+                <div id="progress-bar" class="progress-bar" role="progressbar"
+                    style="width: {% if criteria|length > 0 %}{{ (1/criteria|length*100)|round(1) }}{% else %}0{% endif %}%">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Inspection Items Container -->
+    <div class="card mb-4">
+        <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">
+                <i class="fas fa-list-check me-2"></i>
+                Danh sách hạng mục kiểm tra
+            </h5>
+            <span class="badge bg-light text-dark">{{ criteria|length }} hạng mục</span>
+        </div>
+        <div class="card-body">
+            {% for criterion in criteria %}
+            <div class="inspection-item" id="item-{{ loop.index }}"
+                style="display: {% if loop.first %}block{% else %}none{% endif %};">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="text-primary mb-0">
+                        <i class="fas fa-check-circle me-2"></i>
+                        {{ criterion.name }}
+                    </h5>
+                    <div class="badge bg-secondary">Hạng mục {{ loop.index }}/{{ criteria|length }}</div>
+                </div>
+
+                <!-- Mobile-optimized layout -->
+                <div class="row mb-4">
+                    <div class="col-12 mb-3">
+                        <label class="form-label fw-bold">
+                            <i class="fas fa-ruler me-1"></i>
+                            Tiêu chuẩn đánh giá:
+                        </label>
+                        <div class="bg-light p-3 rounded">
+                            {{ criterion.evaluation_standard }}
+                        </div>
+                    </div>
+                    <div class="col-12 mb-3">
+                        <label class="form-label fw-bold">
+                            <i class="fas fa-tools me-1"></i>
+                            Phương pháp đánh giá:
+                        </label>
+                        <div class="bg-light p-3 rounded">
+                            {{ criterion.evaluation_method }}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-12 mb-3">
+                        <label for="actual_issue_{{ criterion.id }}" class="form-label fw-bold">
+                            <i class="fas fa-exclamation-triangle me-1"></i>
+                            Ghi chép thực tế vấn đề: <span class="text-danger">*</span>
+                        </label>
+                        <textarea class="form-control" id="actual_issue_{{ criterion.id }}"
+                            name="actual_issue_{{ criterion.id }}" rows="4" placeholder="" required></textarea>
+                    </div>
+                    <div class="col-12 mb-3">
+                        <label class="form-label fw-bold">
+                            <i class="fas fa-clipboard-check me-1"></i>
+                            Đánh giá ban đầu: <span class="text-danger">*</span>
+                        </label>
+                        <div class="checkbox-group">
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="evaluation_before_{{ criterion.id }}"
+                                    id="before_ok_{{ criterion.id }}" value="ok"
+                                    onclick="toggleFollowup('{{ criterion.id }}')" required>
+                                <label class="form-check-label text-success fw-bold" for="before_ok_{{ criterion.id }}">
+                                    <i class="fas fa-check me-1"></i>OK
+                                </label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="evaluation_before_{{ criterion.id }}"
+                                    id="before_ng_{{ criterion.id }}" value="ng"
+                                    onclick="toggleFollowup('{{ criterion.id }}')" required>
+                                <label class="form-check-label text-danger fw-bold" for="before_ng_{{ criterion.id }}">
+                                    <i class="fas fa-times me-1"></i>NG
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Follow-up Section for NG evaluation -->
+                <div id="followup_section_{{ criterion.id }}" style="display:none;" class="border-top pt-3 mt-3">
+                    <h6 class="text-warning mb-3">
+                        <i class="fas fa-wrench me-2"></i>
+                        Thông tin khắc phục
+                    </h6>
+                    <div class="row">
+                        <div class="col-md-12 mb-3">
+                            <label for="root_cause_{{ criterion.id }}" class="form-label fw-bold">
+                                <i class="fas fa-search me-1"></i>
+                                Nguyên nhân: <span class="text-danger">*</span>
+                            </label>
+                            <textarea class="form-control followup-required" id="root_cause_{{ criterion.id }}"
+                                name="root_cause_{{ criterion.id }}" rows="2" placeholder="" data-criteria-id="{{ criterion.id }}"></textarea>
+                        </div>
+                        <div class="col-md-12 mb-3">
+                            <label for="countermeasure_{{ criterion.id }}" class="form-label fw-bold">
+                                <i class="fas fa-wrench me-1"></i>
+                                Đối sách: <span class="text-danger">*</span>
+                            </label>
+                            <textarea class="form-control followup-required" id="countermeasure_{{ criterion.id }}"
+                                name="countermeasure_{{ criterion.id }}" rows="2" placeholder="" data-criteria-id="{{ criterion.id }}"></textarea>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label for="responsible_person_{{ criterion.id }}" class="form-label fw-bold">
+                                <i class="fas fa-user me-1"></i>
+                                Người thực hiện: <span class="text-danger">*</span>
+                            </label>
+                            <input type="text" class="form-control followup-required" id="responsible_person_{{ criterion.id }}"
+                                name="responsible_person_{{ criterion.id }}" placeholder="" data-criteria-id="{{ criterion.id }}">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="countermeasure_deadline_{{ criterion.id }}" class="form-label fw-bold">
+                                <i class="fas fa-calendar me-1"></i>
+                                Thời gian thực hiện: <span class="text-danger">*</span>
+                            </label>
+                            <input type="date" class="form-control followup-required" id="countermeasure_deadline_{{ criterion.id }}"
+                                name="countermeasure_deadline_{{ criterion.id }}" data-criteria-id="{{ criterion.id }}">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label fw-bold">
+                                <i class="fas fa-clipboard-check me-1"></i>
+                                Đánh giá sau: <span class="text-danger">*</span>
+                            </label>
+                            <div class="checkbox-group">
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input followup-required" type="radio"
+                                        name="evaluation_after_{{ criterion.id }}" id="after_ok_{{ criterion.id }}"
+                                        value="ok" data-criteria-id="{{ criterion.id }}">
+                                    <label class="form-check-label text-success fw-bold"
+                                        for="after_ok_{{ criterion.id }}">
+                                        <i class="fas fa-check me-1"></i>OK
+                                    </label>
+                                </div>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input followup-required" type="radio"
+                                        name="evaluation_after_{{ criterion.id }}" id="after_ng_{{ criterion.id }}"
+                                        value="ng" data-criteria-id="{{ criterion.id }}">
+                                    <label class="form-check-label text-danger fw-bold"
+                                        for="after_ng_{{ criterion.id }}">
+                                        <i class="fas fa-times me-1"></i>NG
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Navigation Controls -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center">
+                <button type="button" id="prev-btn" class="btn btn-outline-secondary" onclick="navigateItem(-1)"
+                    disabled>
+                    <i class="fas fa-chevron-left me-2"></i>
+                    Hạng mục trước
+                </button>
+
+                <div class="text-center">
+                    <span id="current-item-name" class="fw-bold text-primary">{{ criteria[0].name if criteria }}</span>
+                </div>
+
+                <button type="button" id="next-btn" class="btn btn-outline-primary" onclick="navigateItem(1)" {% if
+                    criteria|length <=1 %}disabled{% endif %}>
+                    Hạng mục sau
+                    <i class="fas fa-chevron-right ms-2"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Submit Controls -->
+    <div class="card">
+        <div class="card-body text-center">
+            <button type="submit" class="btn btn-success btn-lg">
+                <i class="fas fa-save me-2"></i>
+                Lưu kết quả kiểm tra
+            </button>
+        </div>
+    </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let currentItemIndex = 1;
+    const totalItems = parseInt('{{ criteria|length|default(0) }}');
+    const criteriaNames = [
+        {% if criteria %}{% for criterion in criteria %} "{{ criterion.name|e }}"{% if not loop.last %}, {% endif %} {% endfor %} {% endif %}
+];
+
+    document.addEventListener('DOMContentLoaded', function () {
+        // Auto-save form data to localStorage
+        const form = document.querySelector('form');
+        const inputs = form.querySelectorAll('input, textarea, select');
+
+        // Load saved data
+        inputs.forEach(input => {
+            const savedValue = localStorage.getItem('inspection_' + input.name);
+            if (savedValue && input.type !== 'hidden') {
+                if (input.type === 'radio') {
+                    if (input.value === savedValue) {
+                        input.checked = true;
+                        // Trigger followup display if needed
+                        if (input.name.startsWith('evaluation_before_') && input.value === 'ng') {
+                            const criteriaId = input.name.split('_')[2];
+                            toggleFollowup(criteriaId);
+                        }
+                    }
+                } else {
+                    input.value = savedValue;
+                }
+            }
+        });
+
+        // Save data on change
+        inputs.forEach(input => {
+            input.addEventListener('change', function () {
+                if (this.type === 'radio') {
+                    localStorage.setItem('inspection_' + this.name, this.value);
+                } else {
+                    localStorage.setItem('inspection_' + this.name, this.value);
+                }
+            });
+        });
+
+        // Form validation and clear localStorage on submit
+        form.addEventListener('submit', function (e) {
+            // Check if all required fields are filled
+            const requiredFields = form.querySelectorAll('[required]');
+            let isValid = true;
+            let firstInvalidField = null;
+
+            requiredFields.forEach(field => {
+                if (field.type === 'radio') {
+                    // For radio buttons, check if any in the group is selected
+                    const radioGroup = form.querySelectorAll(`[name="${field.name}"]`);
+                    const isGroupChecked = Array.from(radioGroup).some(radio => radio.checked);
+                    if (!isGroupChecked) {
+                        isValid = false;
+                        if (!firstInvalidField) {
+                            firstInvalidField = field;
+                        }
+                    }
+                } else {
+                    // For other fields, check if value is not empty
+                    if (!field.value.trim()) {
+                        isValid = false;
+                        if (!firstInvalidField) {
+                            firstInvalidField = field;
+                        }
+                    }
+                }
+            });
+
+            if (!isValid) {
+                e.preventDefault();
+                alert('Vui lòng điền đầy đủ tất cả các trường bắt buộc (đánh dấu *)');
+                
+                // Scroll to first invalid field
+                if (firstInvalidField) {
+                    firstInvalidField.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    firstInvalidField.focus();
+                }
+                return false;
+            }
+
+            // Clear localStorage only if validation passes
+            inputs.forEach(input => {
+                localStorage.removeItem('inspection_' + input.name);
+            });
+        });
+
+        // Keyboard navigation (only on desktop)
+        if (window.innerWidth > 768) {
+            document.addEventListener('keydown', function (e) {
+                if (e.target.tagName.toLowerCase() === 'input' || e.target.tagName.toLowerCase() === 'textarea') {
+                    return;
+                }
+
+                if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    navigateItem(-1);
+                } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    navigateItem(1);
+                }
+            });
+        }
+
+        // Add swipe support for mobile
+        if (window.innerWidth <= 768) {
+            let startX = 0;
+            let endX = 0;
+
+            document.addEventListener('touchstart', function (e) {
+                startX = e.changedTouches[0].screenX;
+            });
+
+            document.addEventListener('touchend', function (e) {
+                endX = e.changedTouches[0].screenX;
+                handleSwipe();
+            });
+
+            function handleSwipe() {
+                const swipeThreshold = 50;
+                if (startX - endX > swipeThreshold) {
+                    navigateItem(1); // Swipe left = next
+                } else if (endX - startX > swipeThreshold) {
+                    navigateItem(-1); // Swipe right = previous
+                }
+            }
+        }
+    });
+
+    function navigateItem(direction) {
+        const newIndex = currentItemIndex + direction;
+
+        if (newIndex < 1 || newIndex > totalItems) {
+            return;
+        }
+
+        // Hide current item
+        const currentItem = document.getElementById('item-' + currentItemIndex);
+        if (currentItem) {
+            currentItem.style.display = 'none';
+        }
+
+        // Show new item
+        const newItem = document.getElementById('item-' + newIndex);
+        if (newItem) {
+            newItem.style.display = 'block';
+        }
+
+        // Update current index
+        currentItemIndex = newIndex;
+
+        // Update navigation buttons
+        const prevBtn = document.getElementById('prev-btn');
+        const nextBtn = document.getElementById('next-btn');
+        if (prevBtn) prevBtn.disabled = (currentItemIndex === 1);
+        if (nextBtn) nextBtn.disabled = (currentItemIndex === totalItems);
+
+        // Update progress
+        if (totalItems > 0) {
+            const progressPercent = (currentItemIndex / totalItems) * 100;
+            const progressBar = document.getElementById('progress-bar');
+            if (progressBar) {
+                progressBar.style.width = progressPercent + '%';
+            }
+            const progressText = document.getElementById('progress-text');
+            if (progressText) {
+                progressText.textContent = currentItemIndex + ' / ' + totalItems;
+            }
+        }
+
+        // Update current item name
+        const itemName = document.getElementById('current-item-name');
+        if (itemName && criteriaNames.length > currentItemIndex - 1) {
+            itemName.textContent = criteriaNames[currentItemIndex - 1];
+        }
+
+        // Scroll to top of form
+        const firstCard = document.querySelector('.card');
+        if (firstCard) {
+            firstCard.scrollIntoView({behavior: 'smooth', block: 'start'});
+        }
+    }
+
+    function toggleFollowup(id) {
+        const ng = document.getElementById("before_ng_" + id);
+        const section = document.getElementById("followup_section_" + id);
+        const followupFields = section.querySelectorAll('.followup-required');
+
+        if (ng && ng.checked) {
+            section.style.display = "block";
+            // Make follow-up fields required when NG is selected
+            followupFields.forEach(field => {
+                field.setAttribute('required', 'required');
+            });
+        } else {
+            section.style.display = "none";
+            // Remove required attribute when OK is selected
+            followupFields.forEach(field => {
+                field.removeAttribute('required');
+                field.value = ''; // Clear the field values
+            });
+        }
+    }
+
+    // Add visual feedback for completed items
+    function markItemAsCompleted(itemIndex) {
+        const item = document.getElementById(`item-${itemIndex}`);
+        if (item) {
+            item.classList.add('completed-item');
+        }
+    }
+
+    // Check if current item is completed
+    function checkItemCompletion() {
+        const currentItem = document.getElementById(`item-${currentItemIndex}`);
+        const evaluationInputs = currentItem.querySelectorAll('input[name^="evaluation_before_"]');
+
+        let isCompleted = false;
+        evaluationInputs.forEach(input => {
+            if (input.checked) {
+                isCompleted = true;
+            }
+        });
+
+        if (isCompleted) {
+            markItemAsCompleted(currentItemIndex);
+        }
+    }
+
+    // Monitor evaluation changes
+    document.addEventListener('change', function (e) {
+        if (e.target.name && e.target.name.startsWith('evaluation_before_')) {
+            checkItemCompletion();
+        }
+    });
+</script>
+
+<style>
+    /* Hide navbar for inspection page */
+    .navbar {
+        display: none !important;
+    }
+    
+    /* Adjust container margin since navbar is hidden */
+    .container {
+        margin-top: 1rem !important;
+    }
+
+    /* Mobile-first responsive design */
+    .inspection-item {
+        min-height: 300px;
+        padding: 1rem;
+    }
+
+    .completed-item {
+        border-left: 4px solid #28a745;
+        background-color: #f8f9fa;
+    }
+
+    .progress {
+        height: 10px;
+    }
+
+    /* Mobile optimizations */
+    @media (max-width: 768px) {
+        body {
+            font-size: 16px;
+            /* Prevent zoom on iOS */
+        }
+
+        .container {
+            padding-left: 10px;
+            padding-right: 10px;
+        }
+
+        .card {
+            margin-bottom: 1rem;
+            border-radius: 12px;
+        }
+
+        .card-body {
+            padding: 1rem;
+        }
+
+        .card-header {
+            padding: 0.75rem 1rem;
+        }
+
+        .card-header h4,
+        .card-header h5 {
+            font-size: 1.1rem;
+            line-height: 1.3;
+        }
+
+        /* Form controls optimization */
+        .form-control,
+        .form-select {
+            font-size: 16px;
+            /* Prevent zoom on iOS */
+            padding: 12px 15px;
+            border-radius: 8px;
+            min-height: 48px;
+            /* Touch-friendly */
+        }
+
+        textarea.form-control {
+            min-height: 80px;
+            resize: vertical;
+        }
+
+        .form-label {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #495057;
+        }
+
+        /* Button optimizations */
+        .btn {
+            font-size: 16px;
+            padding: 12px 20px;
+            border-radius: 8px;
+            min-height: 48px;
+            font-weight: 500;
+        }
+
+        .btn-lg {
+            padding: 16px 24px;
+            font-size: 18px;
+            min-height: 54px;
+        }
+
+        .btn-sm {
+            padding: 8px 12px;
+            font-size: 14px;
+            min-height: 40px;
+        }
+
+        /* Radio button and checkbox optimization */
+        .form-check-input {
+            width: 20px;
+            height: 20px;
+            margin-top: 2px;
+        }
+
+        .form-check-label {
+            font-size: 16px;
+            padding-left: 8px;
+            font-weight: 500;
+        }
+
+        .checkbox-group {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 12px;
+        }
+
+        .checkbox-group .form-check-inline {
+            margin-right: 0;
+            margin-bottom: 8px;
+        }
+
+        /* Equipment info layout */
+        .row .col-md-6 {
+            margin-bottom: 1rem;
+        }
+
+        /* Inspection criteria layout */
+        .bg-light {
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        /* Navigation optimization */
+        .d-flex.justify-content-between {
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .d-flex.justify-content-between .btn {
+            width: 100%;
+            margin-bottom: 8px;
+        }
+
+        #current-item-name {
+            max-width: 100%;
+            text-align: center;
+            font-size: 16px;
+            font-weight: 600;
+            padding: 8px 0;
+            color: #007bff;
+        }
+
+        /* Progress bar */
+        .progress {
+            height: 12px;
+            border-radius: 6px;
+        }
+
+        /* Badge optimization */
+        .badge {
+            font-size: 12px;
+            padding: 6px 10px;
+        }
+
+        /* Followup section */
+        div[id^="followup_section_"] {
+            background: #fff3cd;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            border: 1px solid #ffeaa7;
+        }
+
+        /* Submit section */
+        .text-center .btn {
+            width: 100%;
+            margin-bottom: 10px;
+        }
+
+        /* Touch feedback */
+        .btn:active,
+        .form-check-input:active {
+            transform: scale(0.98);
+            transition: transform 0.1s;
+        }
+
+        /* Swipe indicator */
+        .card-body::after {
+            content: "← Vuốt để chuyển hạng mục →";
+            display: block;
+            text-align: center;
+            font-size: 12px;
+            color: #6c757d;
+            margin-top: 20px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 20px;
+            border: 1px dashed #dee2e6;
+        }
+    }
+
+    /* Tablet optimizations */
+    @media (min-width: 769px) and (max-width: 991px) {
+
+        .form-control,
+        .form-select {
+            font-size: 16px;
+            padding: 10px 12px;
+        }
+
+        .btn {
+            padding: 10px 16px;
+            font-size: 15px;
+        }
+
+        .checkbox-group {
+            flex-direction: row;
+            gap: 20px;
+        }
+    }
+
+    /* Desktop optimizations */
+    @media (min-width: 992px) {
+        .checkbox-group {
+            display: flex;
+            flex-direction: row;
+            gap: 20px;
+            align-items: center;
+            margin-top: 10px;
+        }
+
+        .checkbox-group .form-check-inline {
+            margin-right: 2rem;
+            margin-bottom: 0;
+        }
+
+        #current-item-name {
+            max-width: 300px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .d-flex.justify-content-between {
+            flex-direction: row;
+            gap: 0;
+        }
+
+        .d-flex.justify-content-between .btn {
+            width: auto;
+            margin-bottom: 0;
+        }
+
+        .text-center .btn {
+            width: auto;
+            margin-bottom: 0;
+        }
+
+        .card-body::after {
+            display: none;
+        }
+    }
+
+    /* Focus styles for accessibility */
+    .form-control:focus,
+    .form-select:focus,
+    .btn:focus,
+    .form-check-input:focus {
+        box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.25);
+        border-color: #007bff;
+        outline: none;
+    }
+
+    /* Loading states */
+    .btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    /* Animation for smoother transitions */
+    .inspection-item {
+        transition: opacity 0.3s ease-in-out;
+    }
+
+    /* Required field styling */
+    .text-danger {
+        color: #dc3545 !important;
+    }
+
+    .form-control:invalid {
+        border-color: #dc3545;
+    }
+
+    .form-control:invalid:focus {
+        border-color: #dc3545;
+        box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.25);
+    }
+
+    .form-check-input:invalid {
+        border-color: #dc3545;
+    }
+
+    /* Better text readability */
+    @media (max-width: 768px) {
+
+        p,
+        .form-control-plaintext {
+            font-size: 16px;
+            line-height: 1.5;
+        }
+
+        small,
+        .small {
+            font-size: 14px;
+        }
+
+        h4,
+        h5,
+        h6 {
+            line-height: 1.3;
+        }
+    }
+</style>
+{% endblock %}

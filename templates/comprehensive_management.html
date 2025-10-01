@@ -1,0 +1,1170 @@
+{% extends "base.html" %}
+
+{% block title %}Quản lý Tổng hợp - {{ super() }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="card">
+        <div class="card-header bg-primary text-white">
+            <h4 class="mb-0">
+                <i class="fas fa-cogs me-2"></i>
+                Quản lý Loại Máy và Hạng Mục Kiểm tra
+            </h4>
+            <a href="{{ url_for('index') }}" class="btn btn-light btn-sm float-end">
+                <i class="fas fa-arrow-left me-1"></i>
+                Quay lại
+            </a>
+        </div>
+        <div class="card-body">
+            <!-- Phần 1: Thông tin loại máy -->
+            <div class="row mb-4">
+                <div class="col-12">
+                    <h5 class="border-bottom pb-2">
+                        <i class="fas fa-plus-circle me-2"></i>
+                        Thông tin loại máy
+                    </h5>
+                </div>
+            </div>
+
+            <div class="row mb-4">
+                <div class="col-md-4 mb-3">
+                    <label for="selectedMachineType" class="form-label">
+                        <i class="fas fa-cogs me-1"></i>
+                        Loại máy <span class="text-danger">*</span>
+                    </label>
+                    <div class="input-group">
+                        <select class="form-select" id="selectedMachineType" onchange="loadMachineTypeInfo()">
+                            <option value="">Chọn loại máy...</option>
+                        </select>
+                        <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addMachineTypeModal">
+                            <i class="fas fa-plus"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label">
+                        <i class="fas fa-building me-1"></i>
+                        Bộ phận
+                    </label>
+                    <input type="text" class="form-control" id="departmentInfo" readonly
+                           placeholder="Theo tài khoản người lập">
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label">
+                        <i class="fas fa-calendar-alt me-1"></i>
+                        Chu kỳ kiểm tra
+                    </label>
+                    <input type="text" class="form-control" id="maintenanceCycleInfo" readonly>
+                </div>
+            </div>
+
+            <hr>
+
+            <!-- Phần 2: Quản lý hạng mục kiểm tra -->
+            <div class="row mb-3">
+                <div class="col-12">
+                    <h5 class="border-bottom pb-2">
+                        <i class="fas fa-list me-2"></i>
+                        Hạng mục kiểm tra
+                    </h5>
+                </div>
+            </div>
+
+            <div id="criteriaSection" style="display: none;">
+                <div class="table-responsive">
+                    <table class="table table-striped" id="criteriaTable">
+                        <thead class="table-dark">
+                            <tr>
+                                <th style="width: 5%">#</th>
+                                <th style="width: 25%">Hạng mục kiểm tra</th>
+                                <th style="width: 30%">Tiêu chuẩn đánh giá</th>
+                                <th style="width: 25%">Phương pháp kiểm tra</th>
+                                <th style="width: 8%">Thứ tự</th>
+                                <th style="width: 7%">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody id="criteriaTableBody">
+                            <!-- Dữ liệu sẽ được load động -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Nút thêm hạng mục mới -->
+                <div class="row mt-3">
+                    <div class="col-12 text-center">
+                        <button type="button" class="btn btn-success" onclick="addNewCriteria()">
+                            <i class="fas fa-plus me-1"></i>
+                            Thêm hạng mục mới
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Thông báo khi chưa chọn loại máy -->
+            <div id="criteriaEmptyState" class="text-center py-4">
+                <i class="fas fa-info-circle fa-2x text-muted mb-3"></i>
+                <h6 class="text-muted">Vui lòng chọn loại máy để xem hạng mục kiểm tra</h6>
+            </div>
+
+            <!-- Thông báo khi loại máy chưa có hạng mục và nút thêm -->
+            <div id="criteriaEmptyWithAdd" class="text-center py-4" style="display: none;">
+                <i class="fas fa-clipboard-list fa-3x text-muted mb-3"></i>
+                <h6 class="text-muted mb-3">Loại máy này chưa có hạng mục kiểm tra nào</h6>
+                <button type="button" class="btn btn-success btn-lg" onclick="addNewCriteria()">
+                    <i class="fas fa-plus me-2"></i>
+                    Thêm hạng mục đầu tiên
+                </button>
+            </div>
+
+            <hr>
+
+            <!-- Phần 3: Chọn thiết bị -->
+            <div class="row mb-3">
+                <div class="col-12">
+                    <h5 class="border-bottom pb-2">
+                        <i class="fas fa-desktop me-2"></i>
+                        Thiết bị áp dụng
+                    </h5>
+                </div>
+            </div>
+
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <button type="button" class="btn btn-info" onclick="showEquipmentModal()">
+                        <i class="fas fa-search me-1"></i>
+                        Chọn thiết bị
+                    </button>
+                </div>
+            </div>
+
+            <div class="row mb-4">
+                <div class="col-12">
+                    <div class="border rounded p-3" style="min-height: 100px;">
+                        <h6 class="text-muted mb-2">Thiết bị đã chọn:</h6>
+                        <div id="selectedEquipmentList">
+                            <span class="text-muted">Chưa có thiết bị nào được chọn</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Nút lưu tổng thể -->
+            <div class="row">
+                <div class="col-12 text-center">
+                    <button type="button" class="btn btn-primary btn-lg" onclick="saveAll()">
+                        <i class="fas fa-save me-2"></i>
+                        Lưu toàn bộ
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Thêm Loại Máy -->
+<div class="modal fade" id="addMachineTypeModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-plus me-2"></i>
+                    Thêm loại máy mới
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="newMachineTypeForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="newMachineTypeName" class="form-label">
+                            Tên loại máy <span class="text-danger">*</span>
+                        </label>
+                        <input type="text" class="form-control" id="newMachineTypeName" name="name"
+                               placeholder="Ví dụ: Máy CNC" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="newMaintenanceCycle" class="form-label">
+                            Chu kỳ kiểm tra <span class="text-danger">*</span>
+                        </label>
+                        <select class="form-select" id="newMaintenanceCycle" name="maintenance_cycle" required>
+                            <option value="">Chọn chu kỳ...</option>
+                            <option value="Hàng ngày">Hàng ngày</option>
+                            <option value="Hàng tuần">Hàng tuần</option>
+                            <option value="Hàng tháng">Hàng tháng</option>
+                            <option value="Hàng quý">Hàng quý (3 tháng)</option>
+                            <option value="6 tháng">6 tháng</option>
+                            <option value="Hàng năm">Hàng năm</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-save me-1"></i>
+                        Lưu
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal thêm/sửa hạng mục kiểm tra -->
+<div class="modal fade" id="criteriaModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="criteriaModalTitle">
+                    <i class="fas fa-plus me-2"></i>
+                    Thêm hạng mục kiểm tra
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="criteriaForm">
+                <div class="modal-body">
+                    <input type="hidden" id="criteriaId" name="criteria_id">
+
+                    <div class="mb-3">
+                        <label for="criteriaName" class="form-label">
+                            <i class="fas fa-clipboard-list me-1"></i>
+                            Hạng mục kiểm tra <span class="text-danger">*</span>
+                        </label>
+                        <input type="text" class="form-control" id="criteriaName" name="name"
+                               placeholder="Nhập hạng mục kiểm tra..." required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="criteriaStandard" class="form-label">
+                            <i class="fas fa-ruler me-1"></i>
+                            Tiêu chuẩn đánh giá <span class="text-danger">*</span>
+                        </label>
+                        <textarea class="form-control" id="criteriaStandard" name="evaluation_standard"
+                                  rows="3" placeholder="Nhập tiêu chuẩn đánh giá..." required></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="criteriaMethod" class="form-label">
+                            <i class="fas fa-tools me-1"></i>
+                            Phương pháp kiểm tra bảo dưỡng <span class="text-danger">*</span>
+                        </label>
+                        <textarea class="form-control" id="criteriaMethod" name="evaluation_method"
+                                  rows="3" placeholder="Nhập phương pháp kiểm tra bảo dưỡng..." required></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="criteriaOrder" class="form-label">
+                            <i class="fas fa-sort-numeric-up me-1"></i>
+                            Thứ tự hiển thị
+                        </label>
+                        <input type="number" class="form-control" id="criteriaOrder" name="order"
+                               value="0" min="0" placeholder="Thứ tự hiển thị (0 = đầu tiên)">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-1"></i>
+                        Hủy
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save me-1"></i>
+                        Lưu hạng mục
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal chọn thiết bị từ external_equipment -->
+<div class="modal fade" id="equipmentModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-desktop me-2"></i>
+                    Chọn thiết bị áp dụng
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i>
+                    Chọn thiết bị từ database bên ngoài để áp dụng loại máy. Sau khi lưu, thiết bị sẽ hiển thị ở trang chủ.
+                </div>
+
+                <!-- Tìm kiếm -->
+                <div class="row mb-3">
+                    <div class="col-md-8">
+                        <input type="text" class="form-control" id="externalEquipmentSearch"
+                               placeholder="Tìm kiếm theo mã máy hoặc tên máy...">
+                    </div>
+                    <div class="col-md-4">
+                        <button type="button" class="btn btn-secondary w-100" onclick="searchExternalEquipment()">
+                            <i class="fas fa-search me-1"></i>
+                            Tìm kiếm
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Bảng danh sách thiết bị -->
+                <div class="table-responsive" style="max-height: 450px; overflow-y: auto;">
+                    <table class="table table-striped table-hover">
+                        <thead class="table-dark sticky-top">
+                            <tr>
+                                <th style="width: 10%">
+                                    <input type="checkbox" id="selectAllExternal" onchange="toggleAllExternalEquipment()">
+                                </th>
+                                <th style="width: 30%">Mã máy</th>
+                                <th style="width: 60%">Tên máy</th>
+                            </tr>
+                        </thead>
+                        <tbody id="externalEquipmentTableBody">
+                            <!-- Dynamic content -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <div class="me-auto">
+                    <small class="text-muted">
+                        <i class="fas fa-info-circle me-1"></i>
+                        Đã chọn: <span id="selectedEquipmentCount">0</span> thiết bị
+                    </small>
+                </div>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times me-1"></i>
+                    Hủy
+                </button>
+                <button type="button" class="btn btn-primary" onclick="saveSelectedEquipment()">
+                    <i class="fas fa-save me-1"></i>
+                    Lưu thiết bị đã chọn
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let selectedEquipments = [];
+let allEquipments = [];
+let allExternalEquipments = [];
+let allMachineTypes = [];
+let currentUser = null;
+let filteredExistingEquipments = [];
+let filteredExternalEquipments = [];
+
+// Thêm hàng tiêu chí mới
+function addCriteriaRow() {
+    const tableBody = document.getElementById('criteriaTableBody');
+    const template = document.getElementById('criteriaRowTemplate');
+    const newRow = template.cloneNode(true);
+
+    // Remove ID và reset values
+    newRow.removeAttribute('id');
+    newRow.querySelectorAll('input, textarea').forEach(input => {
+        input.value = '';
+    });
+
+    // Update row number
+    const rowCount = tableBody.children.length;
+    newRow.querySelector('.row-number').textContent = rowCount + 1;
+
+    // Hiển thị nút xóa cho hàng mới
+    newRow.querySelector('.add-row-btn').style.display = 'none';
+    newRow.querySelector('.remove-row-btn').style.display = 'inline-block';
+
+    tableBody.appendChild(newRow);
+    updateRowNumbers();
+}
+
+// Xóa hàng tiêu chí
+function removeCriteriaRow(btn) {
+    const row = btn.closest('tr');
+    const tableBody = document.getElementById('criteriaTableBody');
+
+    if (tableBody.children.length > 1) {
+        row.remove();
+        updateRowNumbers();
+    }
+}
+
+// Cập nhật số thứ tự hàng
+function updateRowNumbers() {
+    const rows = document.querySelectorAll('#criteriaTableBody .criteria-row');
+    rows.forEach((row, index) => {
+        row.querySelector('.row-number').textContent = index + 1;
+        row.querySelector('.criteria-order').value = index;
+    });
+}
+
+// Hiển thị modal chọn thiết bị
+function showEquipmentModal() {
+    const selectedMachineType = document.getElementById('selectedMachineType').value;
+    if (!selectedMachineType) {
+        showToast('Vui lòng chọn loại máy trước khi chọn thiết bị!', 'error');
+        return;
+    }
+
+    const modal = new bootstrap.Modal(document.getElementById('equipmentModal'));
+    loadAllEquipmentData();
+    modal.show();
+}
+
+// Load danh sách thiết bị từ external database
+function loadAllEquipmentData() {
+    fetch('/api/external-equipment/all')
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                allExternalEquipments = data.external_equipments || [];
+                filteredExternalEquipments = allExternalEquipments;
+                displayExternalEquipmentList(filteredExternalEquipments);
+                updateSelectedEquipmentCount();
+            } else {
+                showToast('Lỗi khi tải danh sách thiết bị!', 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error loading equipment data:', error);
+            showToast('Lỗi khi tải danh sách thiết bị!', 'error');
+        });
+}
+
+// Hiển thị danh sách thiết bị hiện có
+function displayExistingEquipmentList(equipments) {
+    const tableBody = document.getElementById('existingEquipmentTableBody');
+    tableBody.innerHTML = '';
+
+    equipments.forEach(equipment => {
+        const isSelected = selectedEquipments.some(sel => sel.id === equipment.id && !sel.is_external);
+
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td>
+                <input type="checkbox" class="existing-equipment-checkbox" value="${equipment.id}"
+                       ${isSelected ? 'checked' : ''} onchange="toggleExistingEquipmentSelection(${equipment.id})">
+            </td>
+            <td><strong>${equipment.code}</strong></td>
+            <td>${equipment.name}</td>
+            <td>
+                <span class="badge bg-secondary">${equipment.machine_type || 'Chưa phân loại'}</span>
+            </td>
+            <td>
+                ${isSelected ?
+                    '<span class="badge bg-success"><i class="fas fa-check me-1"></i>Đã chọn</span>' :
+                    (equipment.machine_type ?
+                        '<span class="badge bg-warning text-dark"><i class="fas fa-link me-1"></i>Thuộc loại khác</span>' :
+                        '<span class="badge bg-light text-dark"><i class="fas fa-circle me-1"></i>Chưa phân loại</span>'
+                    )
+                }
+            </td>
+        `;
+        tableBody.appendChild(row);
+    });
+}
+
+// Tìm kiếm thiết bị hiện có
+function searchExistingEquipment() {
+    const searchTerm = document.getElementById('existingEquipmentSearch').value.toLowerCase();
+
+    if (!searchTerm) {
+        filteredExistingEquipments = allEquipments;
+    } else {
+        filteredExistingEquipments = allEquipments.filter(equipment =>
+            equipment.code.toLowerCase().includes(searchTerm) ||
+            equipment.name.toLowerCase().includes(searchTerm)
+        );
+    }
+
+    displayExistingEquipmentList(filteredExistingEquipments);
+}
+
+// Toggle chọn tất cả thiết bị hiện có
+function toggleAllExistingEquipment() {
+    const selectAll = document.getElementById('selectAllExisting');
+    const checkboxes = document.querySelectorAll('.existing-equipment-checkbox');
+
+    checkboxes.forEach(checkbox => {
+        checkbox.checked = selectAll.checked;
+        const equipmentId = parseInt(checkbox.value);
+        toggleExistingEquipmentSelection(equipmentId, selectAll.checked);
+    });
+}
+
+// Toggle chọn thiết bị hiện có đơn lẻ
+function toggleExistingEquipmentSelection(equipmentId, forceValue = null) {
+    const equipment = allEquipments.find(eq => eq.id === equipmentId);
+    const existingIndex = selectedEquipments.findIndex(sel => sel.id === equipmentId && !sel.is_external);
+
+    const shouldSelect = forceValue !== null ? forceValue : (existingIndex < 0);
+
+    if (shouldSelect && existingIndex < 0 && equipment) {
+        selectedEquipments.push({
+            id: equipment.id,
+            code: equipment.code,
+            name: equipment.name,
+            machine_type: equipment.machine_type,
+            is_external: false
+        });
+    } else if (!shouldSelect && existingIndex >= 0) {
+        selectedEquipments.splice(existingIndex, 1);
+    }
+
+    updateSelectedEquipmentCount();
+}
+
+// Hiển thị danh sách thiết bị từ external_equipment (chỉ 2 cột: mã máy và tên máy)
+function displayExternalEquipmentList(equipments) {
+    const tableBody = document.getElementById('externalEquipmentTableBody');
+    tableBody.innerHTML = '';
+
+    if (equipments.length === 0) {
+        const emptyRow = document.createElement('tr');
+        const emptyCell = document.createElement('td');
+        emptyCell.colSpan = 3;
+        emptyCell.className = 'text-center text-muted';
+        emptyCell.textContent = 'Không tìm thấy thiết bị nào';
+        emptyRow.appendChild(emptyCell);
+        tableBody.appendChild(emptyRow);
+        return;
+    }
+
+    equipments.forEach(equipment => {
+        const isSelected = selectedEquipments.some(sel => sel.external_id === equipment.id && sel.is_external);
+
+        const row = document.createElement('tr');
+        
+        // Checkbox cell
+        const checkboxCell = document.createElement('td');
+        checkboxCell.className = 'text-center';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.className = 'external-equipment-checkbox';
+        checkbox.value = equipment.id;
+        checkbox.checked = isSelected;
+        checkbox.onchange = () => toggleExternalEquipmentSelection(equipment.id);
+        checkboxCell.appendChild(checkbox);
+        
+        // Code cell
+        const codeCell = document.createElement('td');
+        const codeStrong = document.createElement('strong');
+        codeStrong.textContent = equipment.code;
+        codeCell.appendChild(codeStrong);
+        
+        // Name cell
+        const nameCell = document.createElement('td');
+        nameCell.textContent = equipment.name;
+        
+        row.appendChild(checkboxCell);
+        row.appendChild(codeCell);
+        row.appendChild(nameCell);
+        tableBody.appendChild(row);
+    });
+}
+
+// Tìm kiếm thiết bị external
+function searchExternalEquipment() {
+    const searchTerm = document.getElementById('externalEquipmentSearch').value.toLowerCase();
+
+    if (!searchTerm) {
+        filteredExternalEquipments = allExternalEquipments;
+    } else {
+        filteredExternalEquipments = allExternalEquipments.filter(equipment =>
+            equipment.code.toLowerCase().includes(searchTerm) ||
+            equipment.name.toLowerCase().includes(searchTerm)
+        );
+    }
+
+    displayExternalEquipmentList(filteredExternalEquipments);
+}
+
+// Toggle chọn tất cả thiết bị external
+function toggleAllExternalEquipment() {
+    const selectAll = document.getElementById('selectAllExternal');
+    const checkboxes = document.querySelectorAll('.external-equipment-checkbox');
+
+    checkboxes.forEach(checkbox => {
+        checkbox.checked = selectAll.checked;
+        const equipmentId = parseInt(checkbox.value);
+        toggleExternalEquipmentSelection(equipmentId, selectAll.checked);
+    });
+}
+
+// Toggle chọn thiết bị external đơn lẻ
+function toggleExternalEquipmentSelection(equipmentId, forceValue = null) {
+    const equipment = allExternalEquipments.find(eq => eq.id === equipmentId);
+    const existingIndex = selectedEquipments.findIndex(sel => sel.external_id === equipmentId && sel.is_external);
+
+    const shouldSelect = forceValue !== null ? forceValue : (existingIndex < 0);
+
+    if (shouldSelect && existingIndex < 0 && equipment) {
+        selectedEquipments.push({
+            external_id: equipment.id,
+            code: equipment.code,
+            name: equipment.name,
+            is_external: true
+        });
+    } else if (!shouldSelect && existingIndex >= 0) {
+        selectedEquipments.splice(existingIndex, 1);
+    }
+
+    updateSelectedEquipmentCount();
+}
+
+// Lưu thiết bị đã chọn
+function saveSelectedEquipment() {
+    if (selectedEquipments.length === 0) {
+        showToast('Vui lòng chọn ít nhất một thiết bị!', 'error');
+        return;
+    }
+
+    updateSelectedEquipmentDisplay();
+    bootstrap.Modal.getInstance(document.getElementById('equipmentModal')).hide();
+    showToast(`Đã chọn ${selectedEquipments.length} thiết bị!`, 'success');
+}
+
+// Cập nhật số lượng thiết bị đã chọn
+function updateSelectedEquipmentCount() {
+    const countElement = document.getElementById('selectedEquipmentCount');
+    if (countElement) {
+        countElement.textContent = selectedEquipments.length;
+    }
+}
+
+// Cập nhật hiển thị thiết bị đã chọn
+function updateSelectedEquipmentDisplay() {
+    const container = document.getElementById('selectedEquipmentList');
+
+    if (selectedEquipments.length === 0) {
+        container.innerHTML = '<span class="text-muted">Chưa có thiết bị nào được chọn</span>';
+        return;
+    }
+
+    const equipmentTags = selectedEquipments.map((equipment, index) => `
+        <span class="badge ${equipment.is_external ? 'bg-info' : 'bg-primary'} me-1 mb-1" style="font-size: 0.9em;">
+            <strong>${equipment.code}</strong> - ${equipment.name}
+            ${equipment.is_external ? '<i class="fas fa-download ms-1" title="Import từ bên ngoài"></i>' : '<i class="fas fa-cogs ms-1" title="Thiết bị hiện có"></i>'}
+            <button type="button" class="btn-close btn-close-white ms-1" style="font-size: 0.7em;"
+                    onclick="removeSelectedEquipment(${index})"></button>
+        </span>
+    `).join('');
+
+    container.innerHTML = `
+        <div class="mb-2">
+            <small class="text-muted">
+                <i class="fas fa-info-circle me-1"></i>
+                Đã chọn ${selectedEquipments.length} thiết bị (${selectedEquipments.filter(eq => !eq.is_external).length} hiện có, ${selectedEquipments.filter(eq => eq.is_external).length} import mới)
+            </small>
+        </div>
+        ${equipmentTags}
+    `;
+}
+
+// Xóa thiết bị đã chọn
+function removeSelectedEquipment(index) {
+    if (index >= 0 && index < selectedEquipments.length) {
+        selectedEquipments.splice(index, 1);
+        updateSelectedEquipmentDisplay();
+        updateSelectedEquipmentCount();
+    }
+}
+
+
+
+// Lưu toàn bộ
+function saveAll() {
+    // Collect machine type data
+    const selectedMachineTypeId = document.getElementById('selectedMachineType').value;
+
+    let machineTypeData = null;
+    if (selectedMachineTypeId) {
+        const selectedMachineType = allMachineTypes.find(mt => mt.id == selectedMachineTypeId);
+        if (selectedMachineType) {
+            machineTypeData = {
+                id: selectedMachineType.id,
+                code: selectedMachineType.code,
+                name: selectedMachineType.name,
+                maintenance_cycle: selectedMachineType.maintenance_cycle,
+                description: selectedMachineType.description
+            };
+        }
+    }
+
+    // Collect criteria data
+    const criteriaData = [];
+    document.querySelectorAll('#criteriaTableBody .criteria-row').forEach(row => {
+        const name = row.querySelector('.criteria-name').value.trim();
+        const standard = row.querySelector('.criteria-standard').value.trim();
+        const method = row.querySelector('.criteria-method').value.trim();
+        const order = row.querySelector('.criteria-order').value;
+
+        if (name && standard && method) {
+            criteriaData.push({
+                name: name,
+                evaluation_standard: standard,
+                evaluation_method: method,
+                order: parseInt(order) || 0
+            });
+        }
+    });
+
+    // Prepare data to send
+    const allData = {
+        machine_type: machineTypeData,
+        criteria: criteriaData,
+        equipments: selectedEquipments.filter(eq => !eq.is_external && eq.id).map(eq => eq.id),
+        external_equipments: selectedEquipments.filter(eq => eq.is_external && eq.external_id).map(eq => eq.external_id)
+    };
+
+    // Send to server
+    fetch('/api/comprehensive-save', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(allData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showToast(data.message || 'Đã lưu toàn bộ thành công!', 'success');
+
+            // Reload dữ liệu mà không refresh trang và không load lại thiết bị
+            reloadDataAfterSave();
+        } else {
+            showToast(data.message || 'Lỗi khi lưu dữ liệu!', 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showToast('Lỗi khi lưu dữ liệu!', 'error');
+    });
+}
+
+// Hiển thị thông báo
+function showToast(message, type) {
+    const alertClass = type === 'success' ? 'alert-success' : 'alert-danger';
+    const toast = document.createElement('div');
+    toast.className = `alert ${alertClass} alert-dismissible fade show position-fixed`;
+    toast.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+    toast.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    document.body.appendChild(toast);
+
+    setTimeout(() => {
+        if (toast.parentNode) {
+            toast.parentNode.removeChild(toast);
+        }
+    }, 3000);
+}
+
+
+
+// Cập nhật dropdown loại máy
+function updateMachineTypeDropdown() {
+    const select = document.getElementById('selectedMachineType');
+    select.innerHTML = '<option value="">Chọn loại máy...</option>';
+
+    allMachineTypes.forEach(mt => {
+        const option = document.createElement('option');
+        option.value = mt.id;
+        option.textContent = `${mt.name} (${mt.department_name || 'Chung'})`;
+        option.dataset.maintenanceCycle = mt.maintenance_cycle;
+        select.appendChild(option);
+    });
+}
+
+// Load thông tin loại máy khi chọn
+function loadMachineTypeInfo(loadEquipments = true) {
+    const select = document.getElementById('selectedMachineType');
+    const selectedOption = select.selectedOptions[0];
+    const maintenanceCycleInput = document.getElementById('maintenanceCycleInfo');
+
+    if (selectedOption && selectedOption.value) {
+        maintenanceCycleInput.value = selectedOption.dataset.maintenanceCycle || '';
+        // Load hạng mục kiểm tra cho loại máy này
+        loadCriteriaForMachineType(selectedOption.value);
+
+        // Chỉ load thiết bị khi được yêu cầu (mặc định là true để giữ nguyên hành vi cũ)
+        if (loadEquipments) {
+            loadEquipmentsForMachineType(selectedOption.value);
+        }
+    } else {
+        maintenanceCycleInput.value = '';
+        // Reset thiết bị đã chọn
+        selectedEquipments = [];
+        updateSelectedEquipmentDisplay();
+        // Ẩn phần hạng mục kiểm tra
+        showCriteriaEmptyState();
+    }
+}
+
+// Load hạng mục kiểm tra theo loại máy
+function loadCriteriaForMachineType(machineTypeId) {
+    fetch(`/api/criteria-by-machine-type/${machineTypeId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                displayCriteria(data.criteria);
+            } else {
+                showToast('Lỗi khi tải hạng mục kiểm tra!', 'error');
+                showCriteriaEmptyState();
+            }
+        })
+        .catch(error => {
+            console.error('Error loading criteria:', error);
+            showToast('Lỗi khi tải hạng mục kiểm tra!', 'error');
+            showCriteriaEmptyState();
+        });
+}
+
+// Hiển thị danh sách hạng mục kiểm tra
+function displayCriteria(criteria) {
+    const tableBody = document.getElementById('criteriaTableBody');
+    const criteriaSection = document.getElementById('criteriaSection');
+    const emptyState = document.getElementById('criteriaEmptyState');
+    const emptyWithAdd = document.getElementById('criteriaEmptyWithAdd');
+
+    tableBody.innerHTML = '';
+
+    // Ẩn tất cả các trạng thái
+    criteriaSection.style.display = 'none';
+    emptyState.style.display = 'none';
+    emptyWithAdd.style.display = 'none';
+
+    if (criteria.length === 0) {
+        // Hiển thị trạng thái trống với nút thêm nếu đã chọn loại máy
+        const selectedMachineType = document.getElementById('selectedMachineType').value;
+        if (selectedMachineType) {
+            emptyWithAdd.style.display = 'block';
+        } else {
+            emptyState.style.display = 'block';
+        }
+        return;
+    }
+
+    criteriaSection.style.display = 'block';
+
+    criteria.forEach((criterion, index) => {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td class="text-center">${index + 1}</td>
+            <td>${criterion.name}</td>
+            <td class="text-truncate" style="max-width: 200px;" title="${criterion.evaluation_standard}">
+                ${criterion.evaluation_standard}
+            </td>
+            <td class="text-truncate" style="max-width: 200px;" title="${criterion.evaluation_method}">
+                ${criterion.evaluation_method}
+            </td>
+            <td class="text-center">
+                <span class="badge bg-secondary">${criterion.order || 0}</span>
+            </td>
+            <td>
+                <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-outline-primary" onclick="editCriteria(${criterion.id})" title="Sửa">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-danger" onclick="deleteCriteria(${criterion.id})" title="Xóa">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            </td>
+        `;
+        tableBody.appendChild(row);
+    });
+}
+
+// Hiển thị trạng thái trống
+function showCriteriaEmptyState() {
+    const criteriaSection = document.getElementById('criteriaSection');
+    const emptyState = document.getElementById('criteriaEmptyState');
+    const emptyWithAdd = document.getElementById('criteriaEmptyWithAdd');
+
+    criteriaSection.style.display = 'none';
+    emptyState.style.display = 'block';
+    emptyWithAdd.style.display = 'none';
+}
+
+// Thêm hạng mục kiểm tra mới
+function addNewCriteria() {
+    const selectedMachineType = document.getElementById('selectedMachineType').value;
+    if (!selectedMachineType) {
+        showToast('Vui lòng chọn loại máy trước!', 'error');
+        return;
+    }
+
+    showCriteriaModal('add', null);
+}
+
+// Sửa hạng mục kiểm tra
+function editCriteria(criteriaId) {
+    fetch(`/api/criteria/${criteriaId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showCriteriaModal('edit', data.criteria);
+            } else {
+                showToast('Lỗi khi tải thông tin hạng mục!', 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showToast('Lỗi khi tải thông tin hạng mục!', 'error');
+        });
+}
+
+// Xóa hạng mục kiểm tra
+function deleteCriteria(criteriaId) {
+    if (!confirm('Bạn có chắc chắn muốn xóa hạng mục này?')) {
+        return;
+    }
+
+    fetch(`/api/criteria/${criteriaId}`, {
+        method: 'DELETE',
+        headers: {
+            'Content-Type': 'application/json',
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showToast('Đã xóa hạng mục thành công!', 'success');
+            // Reload lại danh sách
+            const selectedMachineType = document.getElementById('selectedMachineType').value;
+            if (selectedMachineType) {
+                loadCriteriaForMachineType(selectedMachineType);
+            }
+        } else {
+            showToast(data.message || 'Lỗi khi xóa hạng mục!', 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showToast('Lỗi khi xóa hạng mục!', 'error');
+    });
+}
+
+// Hiển thị modal thêm/sửa hạng mục
+function showCriteriaModal(mode, criteriaData) {
+    const modal = new bootstrap.Modal(document.getElementById('criteriaModal'));
+    const form = document.getElementById('criteriaForm');
+    const title = document.getElementById('criteriaModalTitle');
+
+    // Reset form
+    form.reset();
+
+    if (mode === 'add') {
+        title.innerHTML = '<i class="fas fa-plus me-2"></i>Thêm hạng mục kiểm tra';
+        document.getElementById('criteriaId').value = '';
+    } else {
+        title.innerHTML = '<i class="fas fa-edit me-2"></i>Sửa hạng mục kiểm tra';
+        document.getElementById('criteriaId').value = criteriaData.id;
+        document.getElementById('criteriaName').value = criteriaData.name;
+        document.getElementById('criteriaStandard').value = criteriaData.evaluation_standard;
+        document.getElementById('criteriaMethod').value = criteriaData.evaluation_method;
+        document.getElementById('criteriaOrder').value = criteriaData.order || 0;
+    }
+
+    modal.show();
+}
+
+// Load thông tin user hiện tại
+function loadCurrentUserInfo() {
+    fetch('/api/user/current')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                currentUser = data.user;
+                document.getElementById('departmentInfo').value =
+                    currentUser.department_name || 'Chưa có bộ phận';
+            }
+        })
+        .catch(error => {
+            console.error('Error loading user info:', error);
+            document.getElementById('departmentInfo').value = 'Theo tài khoản người lập';
+        });
+}
+
+// Xử lý form thêm loại máy mới
+document.getElementById('newMachineTypeForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+
+    const formData = new FormData(this);
+    const data = Object.fromEntries(formData.entries());
+
+    // Tự động tạo mã loại máy từ tên
+    data.code = data.name.toUpperCase().replace(/\s+/g, '_').replace(/[^A-Z0-9_]/g, '');
+
+    fetch('/api/machine-types', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showToast('Đã thêm loại máy thành công!', 'success');
+            bootstrap.Modal.getInstance(document.getElementById('addMachineTypeModal')).hide();
+            this.reset();
+            loadMachineTypes(); // Reload dropdown
+        } else {
+            showToast(data.message || 'Lỗi khi thêm loại máy!', 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showToast('Lỗi khi thêm loại máy!', 'error');
+    });
+});
+
+// Xử lý form submit hạng mục kiểm tra
+document.getElementById('criteriaForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+
+    const formData = new FormData(this);
+    const data = Object.fromEntries(formData.entries());
+
+    const selectedMachineType = document.getElementById('selectedMachineType').value;
+    if (!selectedMachineType) {
+        showToast('Vui lòng chọn loại máy!', 'error');
+        return;
+    }
+
+    data.machine_type_id = selectedMachineType;
+
+    const isEdit = !!data.criteria_id;
+    const url = isEdit ? `/api/criteria/${data.criteria_id}` : '/api/criteria-for-machine-type';
+    const method = isEdit ? 'PUT' : 'POST';
+
+    fetch(url, {
+        method: method,
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showToast(isEdit ? 'Đã cập nhật hạng mục thành công!' : 'Đã thêm hạng mục thành công!', 'success');
+            bootstrap.Modal.getInstance(document.getElementById('criteriaModal')).hide();
+            // Reload lại danh sách
+            const selectedMachineType = document.getElementById('selectedMachineType').value;
+            if (selectedMachineType) {
+                loadCriteriaForMachineType(selectedMachineType);
+            }
+        } else {
+            showToast(data.message || 'Lỗi khi lưu hạng mục!', 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showToast('Lỗi khi lưu hạng mục!', 'error');
+    });
+});
+
+// Reload dữ liệu sau khi lưu thành công
+function reloadDataAfterSave() {
+    const selectedMachineTypeId = document.getElementById('selectedMachineType').value;
+    const currentEquipments = [...selectedEquipments]; // Lưu lại danh sách thiết bị hiện tại
+
+    // Reload danh sách loại máy
+    loadMachineTypes().then(() => {
+        // Sau khi load xong loại máy, chọn lại loại máy cũ nếu có
+        if (selectedMachineTypeId) {
+            document.getElementById('selectedMachineType').value = selectedMachineTypeId;
+
+            // Chỉ load lại thông tin loại máy (chu kỳ bảo dưỡng) mà không load lại thiết bị
+            const select = document.getElementById('selectedMachineType');
+            const selectedOption = select.selectedOptions[0];
+            const maintenanceCycleInput = document.getElementById('maintenanceCycleInfo');
+
+            if (selectedOption && selectedOption.value) {
+                maintenanceCycleInput.value = selectedOption.dataset.maintenanceCycle || '';
+                // Load hạng mục kiểm tra cho loại máy này
+                loadCriteriaForMachineType(selectedOption.value);
+
+                // Giữ nguyên danh sách thiết bị đã chọn thay vì load lại từ database
+                selectedEquipments = currentEquipments;
+                updateSelectedEquipmentDisplay();
+            }
+        }
+    });
+
+    showToast('Dữ liệu đã được lưu thành công!', 'success');
+}
+
+// Load thiết bị thuộc loại máy đã chọn để hiển thị
+function loadEquipmentsForMachineType(machineTypeId) {
+    if (!machineTypeId) {
+        selectedEquipments = [];
+        updateSelectedEquipmentDisplay();
+        return;
+    }
+
+    fetch(`/api/equipment/by-machine-type/${machineTypeId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                if (data.equipments && data.equipments.length > 0) {
+                    // Cập nhật danh sách thiết bị đã chọn với thiết bị của loại máy này
+                    selectedEquipments = data.equipments.map(equipment => ({
+                        id: equipment.id,
+                        code: equipment.code,
+                        name: equipment.name,
+                        machine_type: equipment.machine_type,
+                        is_external: false
+                    }));
+
+                    updateSelectedEquipmentDisplay();
+                    showToast(`Đã load ${data.equipments.length} thiết bị thuộc loại máy này`, 'info');
+                } else {
+                    // Nếu loại máy chưa có thiết bị nào, reset danh sách
+                    selectedEquipments = [];
+                    updateSelectedEquipmentDisplay();
+                }
+            } else {
+                console.error('Error response:', data.message);
+                selectedEquipments = [];
+                updateSelectedEquipmentDisplay();
+                showToast(data.message || 'Lỗi khi tải thiết bị thuộc loại máy', 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error loading equipments for machine type:', error);
+            selectedEquipments = [];
+            updateSelectedEquipmentDisplay();
+            showToast('Lỗi khi tải thiết bị thuộc loại máy', 'error');
+        });
+}
+
+// Cập nhật hàm loadMachineTypes để return Promise
+function loadMachineTypes() {
+    return fetch('/api/machine-types/all')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                allMachineTypes = data.machine_types || [];
+                updateMachineTypeDropdown();
+                return true;
+            }
+            return false;
+        })
+        .catch(error => {
+            console.error('Error loading machine types:', error);
+            return false;
+        });
+}
+
+// Khởi tạo
+document.addEventListener('DOMContentLoaded', function() {
+    loadMachineTypes();
+    loadCurrentUserInfo();
+});
+</script>
+{% endblock %}

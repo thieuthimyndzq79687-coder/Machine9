@@ -1,0 +1,417 @@
+
+{% extends "base.html" %}
+
+{% block title %}Quản lý Hạng Mục Kiểm tra - {{ super() }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-primary text-white d-flex align-items-center justify-content-between">
+                <div>
+                    <h4 class="mb-0">
+                        <i class="fas fa-cogs me-2"></i>
+                        Quản lý Hạng Mục Kiểm tra
+                    </h4>
+                </div>
+                <a href="{{ url_for('index') }}" class="btn btn-light">
+                    <i class="fas fa-arrow-left me-1"></i>
+                    Quay lại
+                </a>
+            </div>
+            <div class="card-body">
+                <!-- Machine Type Selection -->
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <label for="machineTypeSelect" class="form-label">
+                            <i class="fas fa-industry me-1"></i>
+                            Chọn loại máy <span class="text-danger">*</span>
+                        </label>
+                        <select class="form-select" id="machineTypeSelect" onchange="loadCriteria()">
+                            <option value="">-- Chọn loại máy --</option>
+                            <option value="global">Hạng mục chung (Global)</option>
+                            {% for machine_type in machine_types %}
+                            <option value="{{ machine_type.id }}">{{ machine_type.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6 d-flex align-items-end">
+                        <button type="button" class="btn btn-success" onclick="showAddCriteriaModal()" disabled id="addCriteriaBtn">
+                            <i class="fas fa-plus me-1"></i>
+                            Thêm hạng mục mới
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Criteria List -->
+                <div id="criteriaSection" style="display: none;">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="mb-0">
+                            <i class="fas fa-list me-1"></i>
+                            Danh sách hạng mục kiểm tra
+                        </h5>
+                        <span id="criteriaCount" class="badge bg-info"></span>
+                    </div>
+                    
+                    <div class="table-responsive">
+                        <table class="table table-striped table-hover">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th style="width: 5%">#</th>
+                                    <th style="width: 25%">Hạng mục kiểm tra</th>
+                                    <th style="width: 30%">Tiêu chuẩn đánh giá</th>
+                                    <th style="width: 25%">Phương pháp kiểm tra</th>
+                                    <th style="width: 8%">Thứ tự</th>
+                                    <th style="width: 7%">Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody id="criteriaTableBody">
+                                <!-- Dynamic content -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Empty State -->
+                <div id="emptyState" class="text-center py-5" style="display: none;">
+                    <i class="fas fa-clipboard-list fa-3x text-muted mb-3"></i>
+                    <h5 class="text-muted">Chưa có hạng mục kiểm tra</h5>
+                    <p class="text-muted">Chọn loại máy và thêm hạng mục kiểm tra mới</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add/Edit Criteria Modal -->
+<div class="modal fade" id="criteriaModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="criteriaModalTitle">
+                    <i class="fas fa-plus-circle me-2"></i>
+                    Thêm hạng mục kiểm tra
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="criteriaForm">
+                <div class="modal-body">
+                    <input type="hidden" id="criteriaId" name="criteria_id">
+                    <input type="hidden" id="selectedMachineType" name="machine_type">
+                    
+                    <div class="mb-3">
+                        <label for="criteriaName" class="form-label">
+                            <i class="fas fa-clipboard-list me-1"></i>
+                            Hạng mục kiểm tra <span class="text-danger">*</span>
+                        </label>
+                        <input type="text" class="form-control" id="criteriaName" name="name" 
+                               placeholder="Nhập hạng mục kiểm tra..." required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="evaluationStandard" class="form-label">
+                            <i class="fas fa-ruler me-1"></i>
+                            Tiêu chuẩn đánh giá <span class="text-danger">*</span>
+                        </label>
+                        <textarea class="form-control" id="evaluationStandard" name="evaluation_standard" 
+                                  rows="3" placeholder="Nhập tiêu chuẩn đánh giá..." required></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="evaluationMethod" class="form-label">
+                            <i class="fas fa-tools me-1"></i>
+                            Phương pháp kiểm tra bảo dưỡng <span class="text-danger">*</span>
+                        </label>
+                        <textarea class="form-control" id="evaluationMethod" name="evaluation_method" 
+                                  rows="3" placeholder="Nhập phương pháp kiểm tra bảo dưỡng..." required></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="criteriaOrder" class="form-label">
+                            <i class="fas fa-sort-numeric-up me-1"></i>
+                            Thứ tự hiển thị
+                        </label>
+                        <input type="number" class="form-control" id="criteriaOrder" name="order" 
+                               value="0" min="0" placeholder="Thứ tự hiển thị (0 = đầu tiên)">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-1"></i>
+                        Hủy
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save me-1"></i>
+                        <span id="saveButtonText">Lưu tiêu chuẩn</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-trash me-2"></i>
+                    Xác nhận xóa
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Bạn có chắc chắn muốn xóa hạng mục kiểm tra này?</p>
+                <p class="text-danger"><strong>Lưu ý:</strong> Hành động này không thể hoàn tác!</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times me-1"></i>
+                    Hủy
+                </button>
+                <button type="button" class="btn btn-danger" id="confirmDeleteBtn">
+                    <i class="fas fa-trash me-1"></i>
+                    Xóa
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Instructions Card -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="fas fa-info-circle me-2"></i>
+                    Hướng dẫn sử dụng
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <ul class="mb-0">
+                            <li><strong>Chọn loại máy:</strong> Chọn loại máy cụ thể hoặc "Tiêu chuẩn chung" để áp dụng cho tất cả</li>
+                            <li><strong>Thêm tiêu chuẩn:</strong> Sau khi chọn loại máy, nhấn "Thêm tiêu chuẩn mới"</li>
+                            <li><strong>Sửa/Xóa:</strong> Sử dụng các nút trong bảng để chỉnh sửa hoặc xóa tiêu chuẩn</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <ul class="mb-0">
+                            <li><strong>Thứ tự:</strong> Số nhỏ hơn sẽ hiển thị trước (0 = đầu tiên)</li>
+                            <li><strong>Tiêu chuẩn chung:</strong> Áp dụng cho tất cả loại máy trong hệ thống</li>
+                            <li><strong>Tiêu chuẩn riêng:</strong> Chỉ áp dụng cho loại máy được chọn</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentMachineType = '';
+let criteriaData = [];
+
+// Load criteria based on selected machine type
+function loadCriteria() {
+    const select = document.getElementById('machineTypeSelect');
+    const selectedValue = select.value;
+    const addBtn = document.getElementById('addCriteriaBtn');
+    const criteriaSection = document.getElementById('criteriaSection');
+    const emptyState = document.getElementById('emptyState');
+    
+    currentMachineType = selectedValue;
+    
+    if (!selectedValue) {
+        addBtn.disabled = true;
+        criteriaSection.style.display = 'none';
+        emptyState.style.display = 'none';
+        return;
+    }
+    
+    addBtn.disabled = false;
+    
+    // Fetch criteria for selected machine type
+    fetch(`/api/criteria/${selectedValue}`)
+        .then(response => response.json())
+        .then(data => {
+            criteriaData = data.criteria;
+            displayCriteria();
+        })
+        .catch(error => {
+            console.error('Error loading criteria:', error);
+            criteriaData = [];
+            displayCriteria();
+        });
+}
+
+function displayCriteria() {
+    const tableBody = document.getElementById('criteriaTableBody');
+    const criteriaSection = document.getElementById('criteriaSection');
+    const emptyState = document.getElementById('emptyState');
+    const countBadge = document.getElementById('criteriaCount');
+    
+    tableBody.innerHTML = '';
+    countBadge.textContent = `${criteriaData.length} tiêu chuẩn`;
+    
+    if (criteriaData.length === 0) {
+        criteriaSection.style.display = 'none';
+        emptyState.style.display = 'block';
+        return;
+    }
+    
+    criteriaSection.style.display = 'block';
+    emptyState.style.display = 'none';
+    
+    criteriaData.forEach((criteria, index) => {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td class="text-center">${criteria.order || (index + 1)}</td>
+            <td><strong>${criteria.name}</strong></td>
+            <td class="text-truncate" style="max-width: 200px;" title="${criteria.evaluation_standard}">
+                ${criteria.evaluation_standard}
+            </td>
+            <td class="text-truncate" style="max-width: 200px;" title="${criteria.evaluation_method}">
+                ${criteria.evaluation_method}
+            </td>
+            <td class="text-center">
+                <span class="badge bg-secondary">${criteria.order || 0}</span>
+            </td>
+            <td>
+                <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-outline-primary" onclick="editCriteria(${criteria.id})" title="Sửa">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-danger" onclick="deleteCriteria(${criteria.id})" title="Xóa">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            </td>
+        `;
+        tableBody.appendChild(row);
+    });
+}
+
+function showAddCriteriaModal() {
+    const modal = new bootstrap.Modal(document.getElementById('criteriaModal'));
+    const form = document.getElementById('criteriaForm');
+    
+    // Reset form
+    form.reset();
+    document.getElementById('criteriaId').value = '';
+    document.getElementById('selectedMachineType').value = currentMachineType;
+    document.getElementById('criteriaModalTitle').innerHTML = '<i class="fas fa-plus-circle me-2"></i>Thêm tiêu chuẩn kiểm tra';
+    document.getElementById('saveButtonText').textContent = 'Lưu tiêu chuẩn';
+    
+    modal.show();
+}
+
+function editCriteria(criteriaId) {
+    const criteria = criteriaData.find(c => c.id === criteriaId);
+    if (!criteria) return;
+    
+    const modal = new bootstrap.Modal(document.getElementById('criteriaModal'));
+    
+    // Fill form with existing data
+    document.getElementById('criteriaId').value = criteria.id;
+    document.getElementById('selectedMachineType').value = currentMachineType;
+    document.getElementById('criteriaName').value = criteria.name;
+    document.getElementById('evaluationStandard').value = criteria.evaluation_standard;
+    document.getElementById('evaluationMethod').value = criteria.evaluation_method;
+    document.getElementById('criteriaOrder').value = criteria.order || 0;
+    
+    document.getElementById('criteriaModalTitle').innerHTML = '<i class="fas fa-edit me-2"></i>Sửa tiêu chuẩn kiểm tra';
+    document.getElementById('saveButtonText').textContent = 'Cập nhật';
+    
+    modal.show();
+}
+
+function deleteCriteria(criteriaId) {
+    const modal = new bootstrap.Modal(document.getElementById('deleteModal'));
+    
+    document.getElementById('confirmDeleteBtn').onclick = function() {
+        fetch(`/api/criteria/${criteriaId}`, {
+            method: 'DELETE',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                loadCriteria(); // Reload criteria list
+                bootstrap.Modal.getInstance(document.getElementById('deleteModal')).hide();
+                showToast('Đã xóa tiêu chuẩn thành công!', 'success');
+            } else {
+                showToast(data.message || 'Lỗi khi xóa tiêu chuẩn!', 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showToast('Lỗi khi xóa tiêu chuẩn!', 'error');
+        });
+    };
+    
+    modal.show();
+}
+
+// Handle form submission
+document.getElementById('criteriaForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData(this);
+    const data = Object.fromEntries(formData.entries());
+    
+    const isEdit = !!data.criteria_id;
+    const url = isEdit ? `/api/criteria/${data.criteria_id}` : '/api/criteria';
+    const method = isEdit ? 'PUT' : 'POST';
+    
+    fetch(url, {
+        method: method,
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            loadCriteria(); // Reload criteria list
+            bootstrap.Modal.getInstance(document.getElementById('criteriaModal')).hide();
+            showToast(isEdit ? 'Đã cập nhật tiêu chuẩn thành công!' : 'Đã thêm tiêu chuẩn thành công!', 'success');
+        } else {
+            showToast(data.message || 'Lỗi khi lưu tiêu chuẩn!', 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showToast('Lỗi khi lưu tiêu chuẩn!', 'error');
+    });
+});
+
+function showToast(message, type) {
+    // Simple toast notification
+    const alertClass = type === 'success' ? 'alert-success' : 'alert-danger';
+    const toast = document.createElement('div');
+    toast.className = `alert ${alertClass} alert-dismissible fade show position-fixed`;
+    toast.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+    toast.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    document.body.appendChild(toast);
+    
+    // Auto remove after 3 seconds
+    setTimeout(() => {
+        if (toast.parentNode) {
+            toast.parentNode.removeChild(toast);
+        }
+    }, 3000);
+}
+</script>
+{% endblock %}
